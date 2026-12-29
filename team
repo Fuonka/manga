@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نشر فصل</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px}
+input,button{box-sizing:border-box;width:100%;padding:10px;margin:4px 0 12px;font:inherit}
+#log{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h2>نشر فصل جديد</h2>
+
+<label>اسم المانجا (كما هو في وسم صفحتها)<input id="series"></label>
+<label>رقم الفصل<input id="num" inputmode="decimal"></label>
+<label>ملف الفصل ZIP<input id="file" type="file" accept=".zip"></label>
+<button id="go">نشر</button>
+<p id="log"></p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+// === ضع إعداداتك هنا مرة واحدة فقط ===
+const CONFIG = {
+  blog:   'https://fuonka-team.blogspot.com/',   // رابط المدونة
+  client: 'https://660661682167-em4566svk0ffts1eabfkpr2n18ajc4gv.apps.googleusercontent.com',          // Google Client ID
+  owner:  'Zeroxl-1',              // اسم المستخدم في GitHub
+  repo:   'manga',                            // اسم المستودع
+  token:  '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'               // المفتاح (Token)
+};
+// =====================================
+
+const $ = id => document.getElementById(id);
+const log = t => $('log').textContent = t;
+const esc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+
+function googleToken(){
+  return new Promise((ok, no) => {
+    google.accounts.oauth2.initTokenClient({
+      client_id: CONFIG.client.trim(),
+      scope: 'https://www.googleapis.com/auth/blogger',
+      callback: r => r.access_token ? ok(r.access_token) : no(new Error(r.error)),
+      error_callback: e => no(new Error(e.type))
+    }).requestAccessToken();
+  });
+}
+
+const base64 = blob => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(',')[1]);
+  r.onerror = () => no(r.error);
+  r.readAsDataURL(blob);
+});
+
+async function api(url, options){
+  const r = await fetch(url, options);
+  const data = await r.json();
+  if (!r.ok) throw new Error(r.status + ' ' + (data.error?.message || data.message));
+  return data;
+}
+
+async function upload(path, blob){
+  const res = await api(`https://api.github.com/repos/${CONFIG.owner.trim()}/${CONFIG.repo.trim()}/contents/${path}`, {
+    method: 'PUT',
+    headers: { Authorization: 'Bearer ' + CONFIG.token.trim() },
+    body: JSON.stringify({ message: 'add ' + path, content: await base64(blob) })
+  });
+  return res.content.download_url;
+}
+
+$('go').onclick = async () => {
+  const series = $('series').value.trim(), num = $('num').value.trim(), file = $('file').files[0];
+  if (!series || !num || !file) return log('أكمل اسم المانجا ورقم الفصل والملف');
+  if (file.size > 25 * 1024 * 1024) return log('الملف أكبر من 25MB، اضغط الصور أولاً');
+  $('go').disabled = true;
+  try {
+    log('تسجيل الدخول...');
+    const gToken = await googleToken();            // يجب أن يأتي مباشرة بعد الضغط
+    const zip = await JSZip.loadAsync(file);
+    const names = Object.keys(zip.files)
+      .filter(n => !zip.files[n].dir && !/(^|\/)(__MACOSX|\.)/.test(n) && /\.(jpe?g|png|webp|gif|avif)$/i.test(n))
+      .sort(new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare);
+    if (!names.length) throw new Error('لا توجد صور داخل الملف');
+    const blog = await api('https://www.googleapis.com/blogger/v3/blogs/byurl?url=' + encodeURIComponent(CONFIG.blog.trim()),
+      { headers: { Authorization: 'Bearer ' + gToken } });
+
+    log(`رفع ${names.length} صورة...`);
+    const id = Date.now();
+    const zipUrl = await upload(`chapters/${id}.zip`, file);
+    const ext = names[0].split('.').pop().toLowerCase();
+    const coverUrl = await upload(`covers/${id}.${ext}`, await zip.file(names[0]).async('blob'));
+
+    log('نشر المقال...');
+    const post = await api(`https://www.googleapis.com/blogger/v3/blogs/${blog.id}/posts/`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + gToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: `${series} الفصل ${num}`,
+        labels: [series, 'Chapter'],
+        content: `<div class="separator"><img src="${esc(coverUrl)}"/></div><div data-zip="${esc(zipUrl)}"></div>`
+      })
+    });
+    log('تم النشر ✓\n' + post.url);
+  } catch (e) {
+    log('حدث خطأ: ' + e.message);
+  } finally {
+    $('go').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
+```[cite: 1]
