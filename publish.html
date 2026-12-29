@@ -24,8 +24,6 @@ input,button{box-sizing:border-box;width:100%;padding:10px;margin:4px 0 12px;fon
 <label>اسم المانجا (كما هو في وسم صفحتها)<input id="series"></label>
 <label>رقم الفصل<input id="num" inputmode="decimal"></label>
 <label>ملف الفصل ZIP<input id="file" type="file" accept=".zip"></label>
-<button id="account" type="button">اختيار / تغيير حساب Google</button>
-<p id="accountStatus"></p>
 <button id="go">نشر</button>
 <p id="log"></p>
 
@@ -42,71 +40,16 @@ if (keys.some(k => !$(k).value)) $('cfg').open = true;
 const log = t => $('log').textContent = t;
 const esc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 
-let googleAccessToken = '';
-let googleTokenExpiresAt = 0;
-let preferredGoogleEmail = localStorage.getItem('pub_google_email') || '';
-const accountStatus = () => {
-  $('accountStatus').textContent = preferredGoogleEmail
-    ? 'الحساب المفضّل: ' + preferredGoogleEmail
-    : 'لم يتم حفظ حساب Google مفضّل بعد.';
-};
-accountStatus();
-
-async function googleToken(forceAccountChoice = false){
-  if (!forceAccountChoice && googleAccessToken && Date.now() < googleTokenExpiresAt - 60000) {
-    return googleAccessToken;
-  }
+function googleToken(){
   return new Promise((ok, no) => {
-    if (!window.google?.accounts?.oauth2) {
-      no(new Error('خدمة Google لم تجهز بعد. أعد تحميل الصفحة وحاول مرة أخرى.'));
-      return;
-    }
-    const client = google.accounts.oauth2.initTokenClient({
+    google.accounts.oauth2.initTokenClient({
       client_id: $('client').value.trim(),
-      scope: 'https://www.googleapis.com/auth/blogger openid email',
-      callback: async r => {
-        if (!r.access_token) {
-          no(new Error(r.error || 'تعذر تسجيل الدخول إلى Google'));
-          return;
-        }
-        googleAccessToken = r.access_token;
-        googleTokenExpiresAt = Date.now() + Number(r.expires_in || 3600) * 1000;
-        try {
-          const infoResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-            headers: { Authorization: 'Bearer ' + googleAccessToken }
-          });
-          if (infoResponse.ok) {
-            const info = await infoResponse.json();
-            if (info.email) {
-              preferredGoogleEmail = info.email;
-              localStorage.setItem('pub_google_email', preferredGoogleEmail);
-              accountStatus();
-            }
-          }
-        } catch (_) {}
-        ok(googleAccessToken);
-      },
-      error_callback: e => no(new Error(e.type || 'تعذر تسجيل الدخول إلى Google'))
-    });
-    const options = forceAccountChoice
-      ? { prompt: 'select_account' }
-      : (preferredGoogleEmail ? { prompt: '', login_hint: preferredGoogleEmail } : {});
-    client.requestAccessToken(options);
+      scope: 'https://www.googleapis.com/auth/blogger',
+      callback: r => r.access_token ? ok(r.access_token) : no(new Error(r.error)),
+      error_callback: e => no(new Error(e.type))
+    }).requestAccessToken();
   });
 }
-
-$('account').onclick = async () => {
-  $('account').disabled = true;
-  log('اختر حساب Google الذي تريد استخدامه...');
-  try {
-    await googleToken(true);
-    log('تم تحديث حساب Google المفضّل. يمكنك الآن نشر الفصل.');
-  } catch (e) {
-    log('تعذر تغيير الحساب: ' + e.message);
-  } finally {
-    $('account').disabled = false;
-  }
-};
 
 const base64 = blob => new Promise((ok, no) => {
   const r = new FileReader();
@@ -140,7 +83,7 @@ $('go').onclick = async () => {
   $('go').disabled = true;
   try {
     log('تسجيل الدخول...');
-    const gToken = await googleToken();            // يستخدم الحساب المفضّل المحفوظ إن أمكن
+    const gToken = await googleToken();            // يجب أن يأتي مباشرة بعد الضغط
     const zip = await JSZip.loadAsync(file);
     const names = Object.keys(zip.files)
       .filter(n => !zip.files[n].dir && !/(^|\/)(__MACOSX|\.)/.test(n) && /\.(jpe?g|png|webp|gif|avif)$/i.test(n))
@@ -167,7 +110,7 @@ $('go').onclick = async () => {
     });
     log('تم النشر ✓\n' + post.url);
   } catch (e) {
-    log('حدث خطأ: ' + e.message + '\\nإذا كان الحساب المختار غير صحيح، اضغط «اختيار / تغيير حساب Google» ثم اختر الحساب الصحيح.');
+    log('حدث خطأ: ' + e.message);
   } finally {
     $('go').disabled = false;
   }
