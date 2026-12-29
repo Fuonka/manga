@@ -21,32 +21,19 @@ input,button{box-sizing:border-box;width:100%;padding:10px;margin:4px 0 12px;fon
 <p id="log"></p>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://accounts.google.com/gsi/client" async></script>
 <script>
-// === ضع إعداداتك هنا مرة واحدة فقط ===
+// === ضعي إعداداتك هنا ===
 const CONFIG = {
-  blog:   'https://fuonka-team.blogspot.com/',   // رابط المدونة
-  client: 'https://660661682167-em4566svk0ffts1eabfkpr2n18ajc4gv.apps.googleusercontent.com',          // Google Client ID
-  owner:  'Zeroxl-1',              // اسم المستخدم في GitHub
-  repo:   'manga',                            // اسم المستودع
-  token:  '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'               // المفتاح (Token)
+  scriptUrl: 'https://script.google.com/macros/s/AKfycby0T0xBbizCpqd6XVZ0FxkhiQSzu8cH1lyOJkMGV2kt_UBv1bduvux9rlkWCg-h6wli/exec',
+  owner:     'Fuonka',
+  repo:      'manga',
+  token:     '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'
 };
-// =====================================
+// ======================
 
 const $ = id => document.getElementById(id);
 const log = t => $('log').textContent = t;
 const esc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-
-function googleToken(){
-  return new Promise((ok, no) => {
-    google.accounts.oauth2.initTokenClient({
-      client_id: CONFIG.client.trim(),
-      scope: 'https://www.googleapis.com/auth/blogger',
-      callback: r => r.access_token ? ok(r.access_token) : no(new Error(r.error)),
-      error_callback: e => no(new Error(e.type))
-    }).requestAccessToken();
-  });
-}
 
 const base64 = blob => new Promise((ok, no) => {
   const r = new FileReader();
@@ -77,15 +64,12 @@ $('go').onclick = async () => {
   if (file.size > 25 * 1024 * 1024) return log('الملف أكبر من 25MB، اضغط الصور أولاً');
   $('go').disabled = true;
   try {
-    log('تسجيل الدخول...');
-    const gToken = await googleToken();            // يجب أن يأتي مباشرة بعد الضغط
+    log('جاري قراءة الملف...');
     const zip = await JSZip.loadAsync(file);
     const names = Object.keys(zip.files)
       .filter(n => !zip.files[n].dir && !/(^|\/)(__MACOSX|\.)/.test(n) && /\.(jpe?g|png|webp|gif|avif)$/i.test(n))
       .sort(new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare);
     if (!names.length) throw new Error('لا توجد صور داخل الملف');
-    const blog = await api('https://www.googleapis.com/blogger/v3/blogs/byurl?url=' + encodeURIComponent(CONFIG.blog.trim()),
-      { headers: { Authorization: 'Bearer ' + gToken } });
 
     log(`رفع ${names.length} صورة...`);
     const id = Date.now();
@@ -94,15 +78,17 @@ $('go').onclick = async () => {
     const coverUrl = await upload(`covers/${id}.${ext}`, await zip.file(names[0]).async('blob'));
 
     log('نشر المقال...');
-    const post = await api(`https://www.googleapis.com/blogger/v3/blogs/${blog.id}/posts/`, {
+    const res = await fetch(CONFIG.scriptUrl.trim(), {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + gToken, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         title: `${series} الفصل ${num}`,
         labels: [series, 'Chapter'],
         content: `<div class="separator"><img src="${esc(coverUrl)}"/></div><div data-zip="${esc(zipUrl)}"></div>`
       })
     });
+    const post = await res.json();
+    if (post.error) throw new Error(post.error);
     log('تم النشر ✓\n' + post.url);
   } catch (e) {
     log('حدث خطأ: ' + e.message);
