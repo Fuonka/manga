@@ -47,7 +47,7 @@ function googleToken(){
       scope: 'https://www.googleapis.com/auth/blogger',
       callback: r => r.access_token ? ok(r.access_token) : no(new Error(r.error)),
       error_callback: e => no(new Error(e.type))
-    }).requestAccessToken();
+    }).requestAccessToken({ prompt: '' });
   });
 }
 
