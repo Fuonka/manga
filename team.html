@@ -1,24 +1,352 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>نشر فصل</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fuonka Team — نشر فصل جديد</title>
 <style>
-:root{color-scheme:light dark}
-body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px}
-input,button{box-sizing:border-box;width:100%;padding:10px;margin:4px 0 12px;font:inherit}
-#log{white-space:pre-wrap;overflow-wrap:anywhere}
+  :root {
+    --plum-dark: #5e0d33;
+    --plum-mid: #7d1948;
+    --plum-light: #9a2f63;
+    --bg: #f4f1f3;
+    --card: #ffffff;
+    --soft: #f8f1f4;
+    --border: #e5d2db;
+    --text: #1f1b24;
+    --muted: #6b6275;
+    --ok-bg: #ecfdf5;
+    --ok-text: #065f46;
+    --ok-border: #a7f3d0;
+    --err-bg: #fef2f2;
+    --err-text: #991b1b;
+    --err-border: #fecaca;
+    --shadow: 0 8px 28px rgba(94, 13, 51, 0.08);
+  }
+  body.dark {
+    --bg: #0f0e14;
+    --card: #1a1822;
+    --soft: #25202e;
+    --border: rgba(225, 29, 72, 0.25);
+    --text: #f4eff2;
+    --muted: #a99db5;
+    --ok-bg: rgba(16, 185, 129, 0.14);
+    --ok-text: #a7f3d0;
+    --ok-border: rgba(16, 185, 129, 0.35);
+    --err-bg: rgba(239, 68, 68, 0.14);
+    --err-text: #fecaca;
+    --err-border: rgba(239, 68, 68, 0.35);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    padding-bottom: 40px;
+  }
+  .topbar {
+    background: linear-gradient(90deg, var(--plum-dark) 0%, var(--plum-mid) 55%, var(--plum-light) 100%);
+    color: #fff;
+    padding: 14px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 4px 16px rgba(94, 13, 51, 0.28);
+  }
+  .topbar-inner {
+    max-width: 680px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .brand h1 { margin: 0; font-size: 16.5px; font-weight: 800; line-height: 1.25; }
+  .brand span { font-size: 12px; opacity: 0.9; display: block; }
+  .theme-btn {
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  .wrap {
+    max-width: 680px;
+    margin: 18px auto 0;
+    padding: 0 14px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 20px 18px;
+    box-shadow: var(--shadow);
+  }
+  .field { margin-bottom: 15px; position: relative; }
+  .label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  label { font-size: 13.5px; font-weight: 700; display: block; }
+  .hint { font-size: 11.5px; color: var(--muted); }
+  input[type="text"],
+  input:not([type]),
+  input[type="number"] {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--soft);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input:focus {
+    border-color: var(--plum-light);
+    box-shadow: 0 0 0 3px rgba(154, 47, 99, 0.18);
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 500px) {
+    .two-col { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* قائمة البحث التلقائي عن الأعمال */
+  .ac-wrap { position: relative; }
+  .ac-list {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    background: var(--card);
+    border: 1.5px solid var(--plum-light);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    max-height: 240px;
+    overflow-y: auto;
+    z-index: 30;
+    padding: 6px;
+  }
+  .ac-list.open { display: block; }
+  .ac-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: background 0.12s ease;
+  }
+  .ac-item:hover, .ac-item.active {
+    background: rgba(154, 47, 99, 0.14);
+    color: var(--plum-dark);
+  }
+  body.dark .ac-item:hover, body.dark .ac-item.active {
+    background: rgba(243, 198, 216, 0.16);
+    color: #f3c6d8;
+  }
+  .ac-empty {
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .ac-mark {
+    background: rgba(154, 47, 99, 0.22);
+    color: inherit;
+    border-radius: 4px;
+    padding: 0 2px;
+    font-weight: 800;
+  }
+
+  .dropzone {
+    border: 2px dashed var(--border);
+    background: var(--soft);
+    border-radius: 14px;
+    padding: 22px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    position: relative;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--plum-light);
+    background: rgba(154, 47, 99, 0.08);
+  }
+  .dropzone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .dropzone-icon { font-size: 30px; margin-bottom: 6px; }
+  .dropzone-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: var(--text); }
+  .file-picked {
+    margin-top: 8px;
+    display: none;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--plum-mid);
+    background: rgba(154, 47, 99, 0.12);
+    padding: 5px 12px;
+    border-radius: 999px;
+    word-break: break-word;
+  }
+  body.dark .file-picked {
+    color: #f3c6d8;
+    background: rgba(243, 198, 216, 0.14);
+  }
+  #go {
+    width: 100%;
+    border: none;
+    border-radius: 13px;
+    padding: 13px 16px;
+    font-size: 15px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    background: linear-gradient(90deg, var(--plum-dark), var(--plum-mid), var(--plum-light));
+    color: #fff;
+    box-shadow: 0 6px 18px rgba(125, 25, 72, 0.3);
+    transition: transform 0.12s ease, opacity 0.15s ease;
+    margin-top: 6px;
+  }
+  #go:active { transform: scale(0.985); }
+  #go:disabled { opacity: 0.6; cursor: not-allowed; }
+  #log {
+    margin: 14px 0 0;
+    padding: 0;
+    border-radius: 12px;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    display: none;
+  }
+  #log.show {
+    display: block;
+    padding: 12px 14px;
+    background: var(--soft);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  #log.ok {
+    background: var(--ok-bg);
+    color: var(--ok-text);
+    border: 1px solid var(--ok-border);
+  }
+  #log.err {
+    background: var(--err-bg);
+    color: var(--err-text);
+    border: 1px solid var(--err-border);
+  }
+  .footer-note {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
 </style>
 </head>
-<body>
-<h2>نشر فصل جديد</h2>
+<body class="dark">
 
-<label>اسم المانجا (كما هو في وسم صفحتها)<input id="series"></label>
-<label>رقم الفصل<input id="num" inputmode="decimal"></label>
-<label>ملف الفصل ZIP<input id="file" type="file" accept=".zip"></label>
-<button id="go">نشر</button>
-<p id="log"></p>
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-icon">📄</div>
+      <div>
+        <h1>Fuonka Team</h1>
+        <span>نشر فصل جديد</span>
+      </div>
+    </div>
+    <button type="button" class="theme-btn" id="themeBtn">نهاري</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="card">
+    <div class="two-col">
+      <div class="field">
+        <div class="label-row">
+          <label for="series">اسم المانجا</label>
+          <span class="hint" id="worksStatus">جاري تحميل الأعمال...</span>
+        </div>
+        <div class="ac-wrap">
+          <input id="series" type="text" autocomplete="off" placeholder="اكتب جزءاً من اسم العمل..." />
+          <div class="ac-list" id="acList"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="num">رقم الفصل</label>
+          <span class="hint">أرقام أو عشري</span>
+        </div>
+        <input id="num" type="text" inputmode="decimal" placeholder="مثال: 1 أو 12.5" />
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label-row">
+        <label for="file">ملف الفصل (ZIP)</label>
+        <span class="hint">الحد الأقصى 25MB</span>
+      </div>
+      <div class="dropzone" id="dropzone">
+        <div class="dropzone-icon">📦</div>
+        <div class="dropzone-title">اضغط لاختيار ملف الفصل ZIP أو اسحبه هنا</div>
+        <div class="hint">يدعم صور JPG / PNG / WEBP / GIF / AVIF داخل الملف</div>
+        <div class="file-picked" id="filePicked"></div>
+        <input id="file" type="file" accept=".zip" />
+      </div>
+    </div>
+
+    <button id="go">نشر الفصل الآن</button>
+    <p id="log"></p>
+  </div>
+
+  <div class="footer-note">جميع الحقوق محفوظة &#169; 2026 &#8212; Fuonka Team</div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
@@ -27,12 +355,141 @@ const CONFIG = {
   scriptUrl: 'https://script.google.com/macros/s/AKfycbz50NO-GjKggpd-1SDOz05Aj33mv8-JQycVym5-a71ucRvHDB9rBwbTGlICRMdjGzMerw/exec',
   owner:     'Fuonka',
   repo:      'manga',
+  blogId:    '8286117242085624424',
   token: 'github_pat_' + '11CZPCULQ0XL2uLifUsT0B_fnegsgt8ZwbdaO6NcNsUqWidn0u6hgXcuKE42EbR44VPWPMZR4YRA3w4SKG'
 };
 // ======================
 
 const $ = id => document.getElementById(id);
-const log = t => $('log').textContent = t;
+
+// تبديل الوضع الليلي والنهاري
+const themeBtn = $('themeBtn');
+const savedTheme = localStorage.getItem('fq_team_theme') || 'dark';
+if (savedTheme === 'light') {
+  document.body.classList.remove('dark');
+  themeBtn.textContent = 'ليلي';
+}
+themeBtn.addEventListener('click', () => {
+  document.body.classList.toggle('dark');
+  const isDark = document.body.classList.contains('dark');
+  themeBtn.textContent = isDark ? 'نهاري' : 'ليلي';
+  localStorage.setItem('fq_team_theme', isDark ? 'dark' : 'light');
+});
+
+// === البحث التلقائي عن الأعمال من بلوجر (بدون CORS عبر JSONP) ===
+let allWorks = [];
+const seriesInput = $('series');
+const acList = $('acList');
+const worksStatus = $('worksStatus');
+
+function loadWorksPage(startIndex = 1) {
+  const cbName = 'fqWorksCb_' + startIndex + '_' + Date.now();
+  window[cbName] = function (json) {
+    try {
+      const entries = (json && json.feed && json.feed.entry) || [];
+      entries.forEach(entry => {
+        const t = entry && entry.title && entry.title.$t ? entry.title.$t.trim() : '';
+        if (t && !allWorks.includes(t)) allWorks.push(t);
+      });
+      const total = Number(json?.feed?.openSearch$totalResults?.$t || 0);
+      if (startIndex + entries.length <= total && entries.length > 0 && startIndex < 1500) {
+        loadWorksPage(startIndex + entries.length);
+      } else {
+        allWorks.sort((a, b) => a.localeCompare(b, 'ar'));
+        worksStatus.textContent = allWorks.length
+          ? `${allWorks.length} عمل متاح للبحث`
+          : 'اكتب اسم العمل يدويًا';
+      }
+    } finally {
+      delete window[cbName];
+      script.remove();
+    }
+  };
+  const script = document.createElement('script');
+  script.src = `https://www.blogger.com/feeds/${encodeURIComponent(CONFIG.blogId)}/posts/summary/-/Series?alt=json-in-script&max-results=150&start-index=${startIndex}&callback=${cbName}`;
+  script.onerror = () => {
+    delete window[cbName];
+    script.remove();
+    worksStatus.textContent = 'اكتب اسم العمل يدويًا';
+  };
+  document.body.appendChild(script);
+}
+
+loadWorksPage(1);
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function highlightMatch(text, query) {
+  if (!query) return escapeHtml(text);
+  const safeText = escapeHtml(text);
+  const safeQ = escapeHtml(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return safeText.replace(new RegExp(`(${safeQ})`, 'ig'), '<span class="ac-mark">$1</span>');
+}
+
+function renderSuggestions() {
+  const q = seriesInput.value.trim();
+  if (!allWorks.length) {
+    acList.classList.remove('open');
+    return;
+  }
+  const ql = q.toLowerCase();
+  const matches = q
+    ? allWorks.filter(w => w.toLowerCase().includes(ql))
+    : allWorks.slice(0, 20);
+
+  if (!matches.length) {
+    acList.innerHTML = `<div class="ac-empty">لا توجد أعمال مطابقة لـ "${escapeHtml(q)}"</div>`;
+    acList.classList.add('open');
+    return;
+  }
+
+  acList.innerHTML = matches.slice(0, 30).map(name => {
+    return `<div class="ac-item" data-name="${escapeHtml(name)}"><span>${highlightMatch(name, q)}</span></div>`;
+  }).join('');
+  acList.classList.add('open');
+
+  acList.querySelectorAll('.ac-item').forEach(item => {
+    item.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      seriesInput.value = item.getAttribute('data-name');
+      acList.classList.remove('open');
+    });
+  });
+}
+
+seriesInput.addEventListener('input', renderSuggestions);
+seriesInput.addEventListener('focus', () => {
+  if (allWorks.length) renderSuggestions();
+});
+seriesInput.addEventListener('blur', () => {
+  setTimeout(() => acList.classList.remove('open'), 150);
+});
+
+// عرض اسم الملف المختار وحجمه
+const dropzone = $('dropzone');
+const filePicked = $('filePicked');
+function updatePickedFile() {
+  const f = $('file').files[0];
+  if (f) {
+    const mb = (f.size / (1024 * 1024)).toFixed(2);
+    filePicked.textContent = `${f.name} (${mb} MB)`;
+    filePicked.style.display = 'inline-block';
+  } else {
+    filePicked.style.display = 'none';
+  }
+}
+$('file').addEventListener('change', updatePickedFile);
+dropzone.addEventListener('dragover', () => dropzone.classList.add('drag'));
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', () => dropzone.classList.remove('drag'));
+
+const log = (t, type = '') => {
+  const el = $('log');
+  el.textContent = t;
+  el.className = 'show' + (type ? ' ' + type : '');
+};
 const esc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 
 const base64 = blob => new Promise((ok, no) => {
@@ -60,8 +517,8 @@ async function upload(path, blob){
 
 $('go').onclick = async () => {
   const series = $('series').value.trim(), num = $('num').value.trim(), file = $('file').files[0];
-  if (!series || !num || !file) return log('أكمل اسم المانجا ورقم الفصل والملف');
-  if (file.size > 25 * 1024 * 1024) return log('الملف أكبر من 25MB، اضغط الصور أولاً');
+  if (!series || !num || !file) return log('أكمل اسم المانجا ورقم الفصل والملف', 'err');
+  if (file.size > 25 * 1024 * 1024) return log('الملف أكبر من 25MB، اضغط الصور أولاً', 'err');
   $('go').disabled = true;
   try {
     log('جاري قراءة الملف...');
@@ -89,9 +546,9 @@ $('go').onclick = async () => {
     });
     const post = await res.json();
     if (post.error) throw new Error(post.error);
-    log('تم النشر ✓\n' + post.url);
+    log('تم النشر ✓\n' + post.url, 'ok');
   } catch (e) {
-    log('حدث خطأ: ' + e.message);
+    log('حدث خطأ: ' + e.message, 'err');
   } finally {
     $('go').disabled = false;
   }
