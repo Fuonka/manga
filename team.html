@@ -265,7 +265,41 @@
   .queue-item.done { border-color: var(--ok-border); background: var(--ok-bg); }
   .queue-item.fail { border-color: var(--err-border); background: var(--err-bg); }
 
-  .progress-wrap { display: none; margin-top: 12px; }
+  .opt-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.opt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text);
+  user-select: none;
+}
+.opt-check input { width: 16px; height: 16px; accent-color: var(--accent, #e11d48); cursor: pointer; }
+.opt-select {
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card, #1a1622);
+  color: var(--text);
+  outline: none;
+}
+.progress-wrap { display: none; margin-top: 12px; }
   .progress-wrap.show { display: block; }
   .progress-bar {
     height: 10px;
@@ -367,8 +401,20 @@
       <div class="dropzone" id="dropzone">
         <div class="dropzone-icon">📦</div>
         <div class="dropzone-title">اضغط لاختيار ملف ZIP أو عدة ملفات معاً، أو اسحبها هنا</div>
-        <div class="hint">سيتم ترتيبها تلقائياً بالتسلسل حسب الاسم (1 ← 2 ← 10) • الحد 25MB لكل ملف</div>
+        <div class="hint">سيتم ترتيبها تلقائياً بالتسلسل حسب الاسم (1 ← 2 ← 10) • الحد 30MB لكل ملف</div>
         <input id="file" type="file" accept=".zip" multiple />
+      </div>
+
+      <div class="opt-box">
+        <label class="opt-check">
+          <input type="checkbox" id="autoCompress" checked />
+          <span>ضغط الصور تلقائياً مع الحفاظ على الجودة (WebP)</span>
+        </label>
+        <select class="opt-select" id="compressPreset">
+          <option value="high" selected>جودة عالية (85% • 1400px)</option>
+          <option value="balanced">متوازنة (78% • 1200px)</option>
+          <option value="compact">أقصى توفير (68% • 1000px)</option>
+        </select>
       </div>
 
       <div class="queue-wrap" id="queueWrap">
@@ -642,13 +688,6 @@ $('go').onclick = async () => {
     const pct = Math.round((i / queue.length) * 100);
     pFill.style.width = pct + '%';
 
-    if (item.file.size > 25 * 1024 * 1024) {
-      item.status = 'fail';
-      results.push(`✗ الفصل ${chNum}: أكبر من 25MB`);
-      renderQueue();
-      continue;
-    }
-
     try {
       log(`[${i + 1}/${queue.length}] جاري قراءة ${item.file.name}...`);
       const zip = await JSZip.loadAsync(item.file);
@@ -657,11 +696,43 @@ $('go').onclick = async () => {
         .sort(collator.compare);
       if (!names.length) throw new Error('لا توجد صور داخل الملف');
 
-      log(`[${i + 1}/${queue.length}] رفع ${names.length} صورة للفصل ${chNum}...`);
+      let finalZipBlob = item.file;
+      let coverBlob = await zip.file(names[0]).async('blob');
+      let coverExt = names[0].split('.').pop().toLowerCase();
+      const shouldCompress = $('autoCompress') && $('autoCompress').checked;
+      const presetMap = {
+        high: { quality: 0.85, maxWidth: 1400 },
+        balanced: { quality: 0.78, maxWidth: 1200 },
+        compact: { quality: 0.68, maxWidth: 1000 }
+      };
+      const preset = presetMap[($('compressPreset') && $('compressPreset').value) || 'high'] || presetMap.high;
+
+      if (shouldCompress) {
+        const opt = await optimizeChapterZip(zip, names, preset, (idx, total) => {
+          log(`[${i + 1}/${queue.length}] جاري ضغط الفصل ${chNum}: صورة ${idx}/${total}...`);
+        });
+        if (opt.zipBlob.size < item.file.size) {
+          const savedPct = Math.round((1 - (opt.zipBlob.size / item.file.size)) * 100);
+          log(`[${i + 1}/${queue.length}] تم تقليل الحجم: ${(item.file.size/1048576).toFixed(1)}MB ← ${(opt.zipBlob.size/1048576).toFixed(1)}MB (توفير ${savedPct}%)`);
+          finalZipBlob = opt.zipBlob;
+          coverBlob = opt.coverBlob;
+          coverExt = opt.coverExt;
+        } else {
+          log(`[${i + 1}/${queue.length}] الصور مضغوطة مسبقاً بأفضل حجم، سيتم الرفع كما هي.`);
+        }
+      }
+
+      if (finalZipBlob.size > 30 * 1024 * 1024) {
+        item.status = 'fail';
+        results.push(`✗ الفصل ${chNum}: أكبر من 30MB حتى بعد الضغط (${(finalZipBlob.size/1048576).toFixed(1)}MB)`);
+        renderQueue();
+        continue;
+      }
+
+      log(`[${i + 1}/${queue.length}] رفع ${names.length} صورة للفصل ${chNum} (${(finalZipBlob.size/1048576).toFixed(1)}MB)...`);
       const id = `${Date.now()}-${i}`;
-      const zipUrl = await upload(`chapters/${id}.zip`, item.file);
-      const ext = names[0].split('.').pop().toLowerCase();
-      const coverUrl = await upload(`covers/${id}.${ext}`, await zip.file(names[0]).async('blob'));
+      const zipUrl = await upload(`chapters/${id}.zip`, finalZipBlob);
+      const coverUrl = await upload(`covers/${id}.${coverExt}`, coverBlob);
 
       log(`[${i + 1}/${queue.length}] نشر الفصل ${chNum}...`);
       const res = await fetch(CONFIG.scriptUrl.trim(), {
@@ -690,6 +761,77 @@ $('go').onclick = async () => {
   $('go').disabled = false;
   log(`اكتمل الرفع: تم نشر ${okCount} من ${queue.length} فصول\n` + results.join('\n'), okCount === queue.length ? 'ok' : 'err');
 };
+
+async function detectWebpSupport() {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 2; c.height = 2;
+    const b = await new Promise(r => c.toBlob(r, 'image/webp', 0.8));
+    return Boolean(b && b.type === 'image/webp');
+  } catch (e) { return false; }
+}
+
+async function compressImageBlob(blob, origExt, maxWidth, quality, targetMime, targetExt) {
+  if (origExt === 'gif') return { blob, ext: origExt };
+  let bmp = null;
+  try {
+    if (typeof createImageBitmap === 'function') {
+      bmp = await createImageBitmap(blob);
+    } else {
+      bmp = await new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(blob);
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+        img.src = url;
+      });
+    }
+    const w = bmp.width;
+    const h = bmp.height;
+    const scale = w > maxWidth ? (maxWidth / w) : 1;
+    const nw = Math.max(1, Math.round(w * scale));
+    const nh = Math.max(1, Math.round(h * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = nw;
+    canvas.height = nh;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bmp, 0, 0, nw, nh);
+    const outBlob = await new Promise(r => canvas.toBlob(r, targetMime, quality));
+    if (outBlob && outBlob.size > 0 && outBlob.size < blob.size) {
+      return { blob: outBlob, ext: targetExt };
+    }
+    return { blob, ext: origExt };
+  } catch (e) {
+    return { blob, ext: origExt };
+  } finally {
+    if (bmp && typeof bmp.close === 'function') bmp.close();
+  }
+}
+
+async function optimizeChapterZip(srcZip, names, preset, onProgress) {
+  const useWebp = await detectWebpSupport();
+  const targetMime = useWebp ? 'image/webp' : 'image/jpeg';
+  const targetExt = useWebp ? 'webp' : 'jpg';
+  const outZip = new JSZip();
+  let coverBlob = null;
+  let coverExt = targetExt;
+
+  for (let idx = 0; idx < names.length; idx++) {
+    if (onProgress) onProgress(idx + 1, names.length);
+    const name = names[idx];
+    const origExt = (name.split('.').pop() || 'jpg').toLowerCase();
+    const rawBlob = await srcZip.file(name).async('blob');
+    const res = await compressImageBlob(rawBlob, origExt, preset.maxWidth, preset.quality, targetMime, targetExt);
+    const padName = String(idx + 1).padStart(4, '0') + '.' + res.ext;
+    outZip.file(padName, res.blob, { compression: 'STORE' });
+    if (idx === 0) {
+      coverBlob = res.blob;
+      coverExt = res.ext;
+    }
+  }
+  const zipBlob = await outZip.generateAsync({ type: 'blob', compression: 'STORE' });
+  return { zipBlob, coverBlob, coverExt };
+}
 </script>
 </body>
 </html>
