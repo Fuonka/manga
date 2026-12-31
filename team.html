@@ -411,9 +411,9 @@
           <span>ضغط الصور تلقائياً مع الحفاظ على الجودة (WebP)</span>
         </label>
         <select class="opt-select" id="compressPreset">
-          <option value="high" selected>جودة عالية (85% • 1400px)</option>
-          <option value="balanced">متوازنة (78% • 1200px)</option>
-          <option value="compact">أقصى توفير (68% • 1000px)</option>
+          <option value="high" selected>جودة عالية (90% • الأبعاد الأصلية)</option>
+          <option value="balanced">متوازنة (78% • الأبعاد الأصلية)</option>
+          <option value="compact">أقصى توفير (68% • الأبعاد الأصلية)</option>
         </select>
       </div>
 
@@ -701,9 +701,9 @@ $('go').onclick = async () => {
       let coverExt = names[0].split('.').pop().toLowerCase();
       const shouldCompress = $('autoCompress') && $('autoCompress').checked;
       const presetMap = {
-        high: { quality: 0.85, maxWidth: 1400 },
-        balanced: { quality: 0.78, maxWidth: 1200 },
-        compact: { quality: 0.68, maxWidth: 1000 }
+        high: { quality: 0.90 },
+        balanced: { quality: 0.78 },
+        compact: { quality: 0.68 }
       };
       const preset = presetMap[($('compressPreset') && $('compressPreset').value) || 'high'] || presetMap.high;
 
@@ -771,7 +771,7 @@ async function detectWebpSupport() {
   } catch (e) { return false; }
 }
 
-async function compressImageBlob(blob, origExt, maxWidth, quality, targetMime, targetExt) {
+async function compressImageBlob(blob, origExt, quality, targetMime, targetExt) {
   if (origExt === 'gif') return { blob, ext: origExt };
   let bmp = null;
   try {
@@ -786,11 +786,8 @@ async function compressImageBlob(blob, origExt, maxWidth, quality, targetMime, t
         img.src = url;
       });
     }
-    const w = bmp.width;
-    const h = bmp.height;
-    const scale = w > maxWidth ? (maxWidth / w) : 1;
-    const nw = Math.max(1, Math.round(w * scale));
-    const nh = Math.max(1, Math.round(h * scale));
+    const nw = bmp.width;
+    const nh = bmp.height;
     const canvas = document.createElement('canvas');
     canvas.width = nw;
     canvas.height = nh;
@@ -821,7 +818,7 @@ async function optimizeChapterZip(srcZip, names, preset, onProgress) {
     const name = names[idx];
     const origExt = (name.split('.').pop() || 'jpg').toLowerCase();
     const rawBlob = await srcZip.file(name).async('blob');
-    const res = await compressImageBlob(rawBlob, origExt, preset.maxWidth, preset.quality, targetMime, targetExt);
+    const res = await compressImageBlob(rawBlob, origExt, preset.quality, targetMime, targetExt);
     const padName = String(idx + 1).padStart(4, '0') + '.' + res.ext;
     outZip.file(padName, res.blob, { compression: 'STORE' });
     if (idx === 0) {
