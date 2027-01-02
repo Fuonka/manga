@@ -42,6 +42,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 8px 12px;
     background: linear-gradient(90deg, #2d081a 0%, #190e1e 65%, #241122 100%);
@@ -220,8 +221,7 @@
       <span id="statusText">ارفع صور فصل أو ملف ZIP للبدء</span>
     </div>
     <div class="translate-btns">
-      <button type="button" class="btn" id="trPageBtn" disabled>✨ ترجمة وتبييض الصفحة</button>
-      <button type="button" class="btn btn-primary" id="trAllBtn" disabled>⚡ ترجمة وتبييض الكل</button>
+      <button type="button" class="btn btn-primary" id="trAllBtn" disabled style="padding:9px 18px;font-size:13px;">⚡ ترجمة وتبييض وتحرير الكل</button>
     </div>
   </div>
 
@@ -230,7 +230,7 @@
       <div class="empty-state" id="emptyState">
         <div class="big-ico">📖</div>
         <h2>استوديو ترجمة فريق فيونكة</h2>
-        <p>ارفع صفحات فصل (صور JPG/PNG/WEBP أو ملف ZIP) ثم اضغط <b>ترجمة وتبييض الكل</b> لتبييض الفقاعات وترجمة الحوارات بالعربية تلقائياً مع محرّر كامل للتعديل والتصدير.</p>
+        <p>ارفع صفحات فصل (صور JPG/PNG/WEBP أو ملف ZIP) ثم اضغط <b>ترجمة وتبييض وتحرير الكل</b> لتبييض الفقاعات وترجمة الحوارات بالعربية تلقائياً مع محرّر كامل للتعديل والتصدير.</p>
         <label class="btn btn-primary" for="uploadInput" style="padding:11px 22px;font-size:14px;">+ اختيار صور أو ملف ZIP</label>
       </div>
       <div class="canvas-wrap hidden" id="canvasWrap">
@@ -570,12 +570,11 @@
       hideInspector();
       $('emptyState').classList.add('hidden');
       $('canvasWrap').classList.remove('hidden');
-      $('trPageBtn').disabled = false;
       $('trAllBtn').disabled = false;
       $('replaceImgBtn').style.display = 'inline-flex';
       renderFilmstrip();
       loadCurrentPage();
-      setStatus('تم تحميل ' + pages.length + ' صفحة — اضغط «ترجمة وتبييض» للبدء', 'ok');
+      setStatus('تم تحميل ' + pages.length + ' صفحة — اضغط «ترجمة وتبييض وتحرير الكل» للبدء', 'ok');
     } catch (err) {
       setStatus('تعذّر فتح الملف: ' + (err && err.message ? err.message : err), 'err');
     }
@@ -667,7 +666,13 @@
       if (b.bgMode === 'none') return;
       c.save();
       c.fillStyle = b.bgMode === 'black' ? '#000000' : '#ffffff';
-      roundRect(c, b.x - b.w / 2 - 4, b.y - b.h / 2 - 4, b.w + 8, b.h + 8, Math.min(18, b.w * 0.16, b.h * 0.16));
+      const padX = Math.max(12, b.w * 0.14);
+      const padY = Math.max(14, b.h * 0.14);
+      const rx = b.x - b.w / 2 - padX;
+      const ry = b.y - b.h / 2 - padY;
+      const rw = b.w + padX * 2;
+      const rh = b.h + padY * 2;
+      roundRect(c, rx, ry, rw, rh, Math.min(rw * 0.35, rh * 0.35, 36));
       c.fill();
       c.restore();
     });
@@ -982,15 +987,16 @@
       : '';
 
     const prompt =
-      'You are an expert manga/manhwa translator and typesetter.\n' +
-      'Detect ALL readable speech bubbles, narration boxes, and dialogue text in this manga page.\n' +
-      'Translate each one naturally into: ' + cfg.dialect + '.\n' +
+      'You are an expert manga/manhwa translator, cleaner, and typesetter.\n' +
+      'Detect EVERY speech bubble, vertical Japanese text (tategaki) including ALL furigana, Korean Hangul, Chinese, English dialogue, and narration box on this page.\n' +
+      'CRITICAL: Each "box_2d" MUST cover the ENTIRE original text block from the VERY TOP character to the VERY BOTTOM character and full LEFT-to-RIGHT width so our whiteout completely erases ALL original letters.\n' +
+      'Translate each text block naturally into: ' + cfg.dialect + '.\n' +
       glossaryBlock +
       'Return ONLY a valid JSON array (no markdown fences, no commentary). Each object must have:\n' +
-      '- "box_2d": [ymin, xmin, ymax, xmax] normalized coordinates from 0 to 1000\n' +
-      '- "arabic": the Arabic translation (concise so it fits inside the bubble)\n' +
+      '- "box_2d": [ymin, xmin, ymax, xmax] normalized coordinates from 0 to 1000 covering the full text area inside the bubble\n' +
+      '- "arabic": concise natural Arabic translation that fits cleanly inside the bubble\n' +
       '- "gender": "male" | "female" | "unknown"\n' +
-      '- "bg": "white" | "black" | "none" (pick "black" for dark bubbles, "none" for open SFX text without a box)';
+      '- "bg": "white" | "black" | "none" (pick "white" for light/white speech bubbles, "black" for dark/black bubbles, "none" only for open floating SFX without a bubble)';
 
     let txt = '[]';
     if (activeProxy) {
@@ -1059,48 +1065,50 @@
     p.translated = true;
   }
 
-  $('trPageBtn').addEventListener('click', async () => {
-    if (currentIdx < 0) return;
-    $('trPageBtn').disabled = true;
-    $('trAllBtn').disabled = true;
-    setStatus('جاري ترجمة الصفحة ' + (currentIdx + 1) + '...', 'busy');
-    try {
-      await translatePage(currentIdx);
-      setTool('edit');
-      renderFilmstrip();
-      renderPage();
-      setStatus('تمت ترجمة الصفحة ' + (currentIdx + 1) + ' ✓', 'ok');
-    } catch (err) {
-      setStatus('خطأ: ' + err.message, 'err');
-    } finally {
-      $('trPageBtn').disabled = false;
-      $('trAllBtn').disabled = false;
-    }
-  });
-
   $('trAllBtn').addEventListener('click', async () => {
     if (!pages.length) return;
-    $('trPageBtn').disabled = true;
-    $('trAllBtn').disabled = true;
+    const btn = $('trAllBtn');
+    btn.disabled = true;
+    tool = 'edit';
+    ['modeOrigBtn', 'modeEditBtn', 'brushBtn', 'restoreBtn'].forEach(id => $(id).classList.remove('active'));
+    $('modeEditBtn').classList.add('active');
+    hideInspector();
+
     let ok = 0;
+    let totalBubbles = 0;
     for (let i = 0; i < pages.length; i++) {
       currentIdx = i;
+      selectedBubIdx = -1;
       renderFilmstrip();
       loadCurrentPage();
-      setStatus('جاري ترجمة الصفحة ' + (i + 1) + ' من ' + pages.length + '...', 'busy');
+      setStatus('جاري ترجمة وتبييض الصفحة ' + (i + 1) + ' من ' + pages.length + '...', 'busy');
       try {
         await translatePage(i);
+        if (!pages[i].bubbles.length) {
+          setStatus('إعادة فحص الصفحة ' + (i + 1) + ' بدقة أعلى...', 'busy');
+          await new Promise(r => setTimeout(r, 350));
+          await translatePage(i);
+        }
         ok++;
+        totalBubbles += pages[i].bubbles.length;
         renderFilmstrip();
         renderPage();
+        if (i < pages.length - 1) {
+          await new Promise(r => setTimeout(r, 350));
+        }
       } catch (err) {
         setStatus('توقف عند الصفحة ' + (i + 1) + ': ' + err.message, 'err');
         break;
       }
     }
-    $('trPageBtn').disabled = false;
-    $('trAllBtn').disabled = false;
-    if (ok === pages.length) setStatus('تمت ترجمة كل الصفحات (' + ok + ') بنجاح ✓', 'ok');
+    btn.disabled = false;
+    if (ok === pages.length) {
+      if (totalBubbles === 0) {
+        setStatus('تم الفحص لكن لم يُكتشف نص واضح — جرّب «تبييض» أو «إضافة نص» يدوياً.', 'err');
+      } else {
+        setStatus('تمت ترجمة وتبييض ' + ok + ' صفحة (' + totalBubbles + ' فقاعة) ✓', 'ok');
+      }
+    }
   });
 
   $('exportBtn').addEventListener('click', () => {
