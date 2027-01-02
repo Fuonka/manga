@@ -195,7 +195,7 @@
   .modal h3 { margin: 0; font-size: 17px; color: #fff; }
   .hint { font-size: 11px; color: var(--muted); line-height: 1.5; }
   .hidden { display: none !important; }
-  .file-hidden { display: none; }
+  .file-hidden { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
 </style>
 </head>
 <body>
@@ -220,8 +220,8 @@
       <span id="statusText">ارفع صور فصل أو ملف ZIP للبدء</span>
     </div>
     <div class="translate-btns">
-      <button type="button" class="btn" id="trPageBtn" disabled>✨ ترجمة الصفحة</button>
-      <button type="button" class="btn btn-primary" id="trAllBtn" disabled>⚡ ترجمة الكل</button>
+      <button type="button" class="btn" id="trPageBtn" disabled>✨ ترجمة وتبييض الصفحة</button>
+      <button type="button" class="btn btn-primary" id="trAllBtn" disabled>⚡ ترجمة وتبييض الكل</button>
     </div>
   </div>
 
@@ -230,7 +230,7 @@
       <div class="empty-state" id="emptyState">
         <div class="big-ico">📖</div>
         <h2>استوديو ترجمة فريق فيونكة</h2>
-        <p>ارفع صفحات فصل (صور JPG/PNG/WEBP أو ملف ZIP) ثم اضغط <b>ترجمة الكل</b> لتبييض الفقاعات وترجمة الحوارات بالعربية تلقائياً مع محرّر كامل للتعديل والتصدير.</p>
+        <p>ارفع صفحات فصل (صور JPG/PNG/WEBP أو ملف ZIP) ثم اضغط <b>ترجمة وتبييض الكل</b> لتبييض الفقاعات وترجمة الحوارات بالعربية تلقائياً مع محرّر كامل للتعديل والتصدير.</p>
         <label class="btn btn-primary" for="uploadInput" style="padding:11px 22px;font-size:14px;">+ اختيار صور أو ملف ZIP</label>
       </div>
       <div class="canvas-wrap hidden" id="canvasWrap">
@@ -518,54 +518,82 @@
     }
   });
 
+  function isImageFile(f) {
+    return /^image\//i.test(f.type || '') || /\.(jpe?g|png|webp|avif|gif|bmp)$/i.test(f.name || '');
+  }
+  function isZipFile(f) {
+    return /\.zip$/i.test(f.name || '') || /zip/i.test(f.type || '');
+  }
+  function mimeFromName(name) {
+    if (/\.png$/i.test(name)) return 'image/png';
+    if (/\.webp$/i.test(name)) return 'image/webp';
+    if (/\.avif$/i.test(name)) return 'image/avif';
+    if (/\.gif$/i.test(name)) return 'image/gif';
+    return 'image/jpeg';
+  }
+
   $('uploadInput').addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []);
+    e.target.value = '';
     if (!files.length) return;
     setStatus('جاري تحميل الصفحات...', 'busy');
-    const newPages = [];
-    for (const f of files) {
-      if (/\.zip$/i.test(f.name)) {
-        const zip = await JSZip.loadAsync(f);
-        const names = Object.keys(zip.files)
-          .filter(n => !zip.files[n].dir && !/(^|\/)(__MACOSX|\.)/.test(n) && /\.(jpe?g|png|webp|avif)$/i.test(n))
-          .sort(collator.compare);
-        for (const n of names) {
-          const blob = await zip.file(n).async('blob');
-          newPages.push(await createPageObj(n, blob));
+    try {
+      const newPages = [];
+      for (const f of files) {
+        if (isZipFile(f)) {
+          if (typeof JSZip === 'undefined') {
+            throw new Error('مكتبة ZIP لم تُحمَّل — تأكد من الاتصال بالإنترنت');
+          }
+          const zip = await JSZip.loadAsync(f);
+          const names = Object.keys(zip.files)
+            .filter(n => !zip.files[n].dir && !/(^|\/)(__MACOSX|\.)/.test(n) && /\.(jpe?g|png|webp|avif|gif|bmp)$/i.test(n))
+            .sort(collator.compare);
+          for (const n of names) {
+            const rawBlob = await zip.file(n).async('blob');
+            const typedBlob = rawBlob.type ? rawBlob : new Blob([rawBlob], { type: mimeFromName(n) });
+            newPages.push(await createPageObj(n, typedBlob));
+          }
+        } else if (isImageFile(f)) {
+          const typedBlob = f.type ? f : new Blob([f], { type: mimeFromName(f.name) });
+          newPages.push(await createPageObj(f.name, typedBlob));
         }
-      } else if (/^image\//i.test(f.type)) {
-        newPages.push(await createPageObj(f.name, f));
       }
+      if (!newPages.length) {
+        setStatus('لم يتم العثور على صور صالحة داخل الملف.', 'err');
+        return;
+      }
+      newPages.sort((a, b) => collator.compare(a.name, b.name));
+      pages.forEach(p => { try { URL.revokeObjectURL(p.url); } catch (_) {} });
+      pages = newPages;
+      currentIdx = 0;
+      selectedBubIdx = -1;
+      hideInspector();
+      $('emptyState').classList.add('hidden');
+      $('canvasWrap').classList.remove('hidden');
+      $('trPageBtn').disabled = false;
+      $('trAllBtn').disabled = false;
+      $('replaceImgBtn').style.display = 'inline-flex';
+      renderFilmstrip();
+      loadCurrentPage();
+      setStatus('تم تحميل ' + pages.length + ' صفحة — اضغط «ترجمة وتبييض» للبدء', 'ok');
+    } catch (err) {
+      setStatus('تعذّر فتح الملف: ' + (err && err.message ? err.message : err), 'err');
     }
-    e.target.value = '';
-    if (!newPages.length) return setStatus('لم يتم العثور على صور صالحة.', 'err');
-    newPages.sort((a, b) => collator.compare(a.name, b.name));
-    pages.forEach(p => { try { URL.revokeObjectURL(p.url); } catch (_) {} });
-    pages = newPages;
-    currentIdx = 0;
-    selectedBubIdx = -1;
-    $('emptyState').classList.add('hidden');
-    $('canvasWrap').classList.remove('hidden');
-    $('trPageBtn').disabled = false;
-    $('trAllBtn').disabled = false;
-    $('replaceImgBtn').style.display = 'inline-flex';
-    renderFilmstrip();
-    loadCurrentPage();
-    setStatus('تم تحميل ' + pages.length + ' صفحة جاهزة للترجمة', 'ok');
   });
 
   $('replaceImgInput').addEventListener('change', async (e) => {
     const f = (e.target.files || [])[0];
     e.target.value = '';
     if (!f || currentIdx < 0 || !pages[currentIdx]) return;
-    if (!/^image\//i.test(f.type)) {
+    if (!isImageFile(f)) {
       setStatus('يرجى اختيار ملف صورة صالح.', 'err');
       return;
     }
     setStatus('جاري تبديل الصورة...', 'busy');
     try {
       const oldPage = pages[currentIdx];
-      const replacement = await createPageObj(f.name, f);
+      const typedBlob = f.type ? f : new Blob([f], { type: mimeFromName(f.name) });
+      const replacement = await createPageObj(f.name, typedBlob);
       try { URL.revokeObjectURL(oldPage.url); } catch (_) {}
       pages[currentIdx] = replacement;
       selectedBubIdx = -1;
@@ -574,7 +602,7 @@
       loadCurrentPage();
       setStatus('تم تبديل الصورة بنجاح ✓', 'ok');
     } catch (err) {
-      setStatus('تعذّر تبديل الصورة: ' + err.message, 'err');
+      setStatus('تعذّر تبديل الصورة: ' + (err && err.message ? err.message : err), 'err');
     }
   });
 
