@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Fuonka Script — مترجم فصول المانجا والمانهوا إلى مستند جوجل</title>
+<title>Fuonka Script — مترجم فصول المانجا والمانهوا بسياق كامل</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -96,9 +96,9 @@
     color: #fff; width: 100%; padding: 12px; font-size: 14px; font-weight: 800;
     margin-top: 8px;
   }
-  .btn-doc {
+  .btn-copy {
     border: 0; background: linear-gradient(90deg, #0f766e, #14b8a6);
-    color: #fff; padding: 12px 18px; font-size: 14px; font-weight: 800;
+    color: #fff; padding: 10px 18px; font-size: 13.5px; font-weight: 800;
     box-shadow: 0 5px 18px rgba(20, 184, 166, 0.32);
   }
   .drop-box {
@@ -150,14 +150,6 @@
     height: 100%; width: 0%; background: linear-gradient(90deg, var(--plum), var(--accent));
     transition: width .25s ease;
   }
-  .doc-result {
-    display: none;
-    background: linear-gradient(110deg, rgba(15,118,110,.28), rgba(20,184,166,.12));
-    border: 1.5px solid rgba(45, 212, 191, 0.45);
-    border-radius: 16px; padding: 14px; margin-bottom: 14px; gap: 10px; flex-direction: column;
-  }
-  .doc-result.show { display: flex; }
-  .doc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .summary-box {
     background: rgba(224,83,139,0.09); border: 1px solid rgba(224,83,139,0.28);
     border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
@@ -171,6 +163,7 @@
   .page-card h3 {
     margin: 0 0 8px; font-size: 14px; color: var(--accent-2);
     border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 5px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
   .line-item { font-size: 13.5px; line-height: 1.65; margin-bottom: 6px; color: #fff; }
   .tag {
@@ -203,7 +196,7 @@
       <div class="badge">🎀</div>
       <div>
         <h1>Fuonka Script</h1>
-        <small>مترجم فصول المانجا والمانهوا بسياق كامل إلى مستند جوجل (يدعم +100 صفحة)</small>
+        <small>مترجم فصول المانجا والمانهوا بسياق كامل مع نسخ فوري (+100 صفحة)</small>
       </div>
     </div>
     <button type="button" class="btn" id="settingsBtn">⚙ الإعدادات</button>
@@ -211,7 +204,7 @@
 
   <section class="card">
     <div class="field">
-      <label>اسم الفصل / عنوان مستند جوجل</label>
+      <label>اسم الفصل (يظهر في بداية النص المنسوخ)</label>
       <input type="text" id="docTitle" placeholder="مثال: اسم العمل - الفصل 12" />
     </div>
 
@@ -261,7 +254,7 @@
 
     <label class="check-row">
       <input type="checkbox" id="includeOrig" />
-      إظهار النص الأصلي أسفل كل جملة عربية داخل المستند
+      إظهار النص الأصلي أسفل كل جملة عربية عند النسخ
     </label>
   </section>
 
@@ -277,7 +270,7 @@
 
     <div style="margin-top:14px;">
       <button type="button" class="btn btn-primary" id="startBtn" disabled>
-        ⚡ ترجمة الفصل بسياق كامل وإنشاء مستند جوجل
+        ⚡ ترجمة الفصل بسياق كامل
       </button>
       <button type="button" class="btn btn-resume hidden" id="resumeBtn">
         ▶ استكمال من الصفحة المتبقية
@@ -293,22 +286,10 @@
     </div>
   </section>
 
-  <section class="doc-result" id="docResult">
-    <div style="font-size:14.5px;font-weight:800;color:#99f6e4;">✓ تم إنشاء مستند جوجل بنجاح!</div>
-    <div class="doc-actions">
-      <a class="btn btn-doc" id="openDocLink" href="#" target="_blank" rel="noopener">📄 فتح مستند جوجل</a>
-      <button type="button" class="btn" id="copyDocLinkBtn">🔗 نسخ رابط المستند</button>
-      <button type="button" class="btn" id="copyTextBtn">📋 نسخ كل النص</button>
-    </div>
-  </section>
-
   <section class="card hidden" id="outputCard">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
       <strong style="font-size:15px;">نص الترجمة</strong>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn" id="retryDocBtn">📄 إنشاء مستند جوجل الآن</button>
-        <button type="button" class="btn" id="copyTextBtn2">📋 نسخ الكل</button>
-      </div>
+      <button type="button" class="btn btn-copy" id="copyTextBtn">📋 نسخ كل النص</button>
     </div>
     <div class="summary-box hidden" id="summaryBox"></div>
     <div id="outputList"></div>
@@ -321,7 +302,7 @@
     <div class="field">
       <label>رمز دخول الفريق (PIN)</label>
       <input type="password" id="cfgTeamPin" dir="ltr" placeholder="مثال: 100" autocomplete="off" />
-      <div class="hint">يُحفظ في متصفحك فقط لتفعيل الترجمة وإنشاء مستندات جوجل بدون مفتاح API.</div>
+      <div class="hint">يُحفظ في متصفحك فقط لتفعيل الترجمة بدون مفتاح API.</div>
     </div>
     <div class="field">
       <label>رابط وسيط الفريق (Apps Script)</label>
@@ -365,12 +346,9 @@
   if (!cfg.proxyUrl && DEFAULT_PROXY_URL) cfg.proxyUrl = DEFAULT_PROXY_URL;
   if (!cfg.model || cfg.model === 'gemini-2.5-flash') cfg.model = 'gemini-3.5-flash-lite';
 
-  // فكّ الصور كسول (Lazy): لا تُفكّ إلا الدفعة الحالية ثم تُفرّغ من الذاكرة مباشرةً
-  // { name, getBlob: async () => Blob, state: 'pending'|'busy'|'done'|'err', lines: [] }
-  let pages = [];
+  let pages = []; // { name, getBlob, state: 'pending'|'busy'|'done'|'err', lines: [] }
   let storySummary = '';
   let autoNames = [];
-  let lastDocUrl = '';
 
   function readJson(k, def) {
     try { return JSON.parse(localStorage.getItem(k) || 'null') || def; } catch (_) { return def; }
@@ -488,7 +466,6 @@
       $('dropTitle').textContent = 'تم تجهيز ' + pages.length + ' صفحة (اضغط للتبديل)';
       $('startBtn').disabled = false;
       $('resumeBtn').classList.add('hidden');
-      $('docResult').classList.remove('show');
       $('outputCard').classList.add('hidden');
       $('summaryBox').classList.add('hidden');
       $('outputList').innerHTML = '';
@@ -506,7 +483,6 @@
     ).join('');
   }
 
-  // قراءة صورة واحدة → ضغطها إلى Base64 → تفريغ ذاكرتها فوراً
   async function pageToBase64(pageObj, maxDim = 1100) {
     const blob = await pageObj.getBlob();
     const url = URL.createObjectURL(blob);
@@ -681,7 +657,7 @@
       if (!p.lines.length) {
         return '<div class="page-card"><h3>الصفحة ' + (i + 1) + '</h3><div class="hint">(لا يوجد حوار واضح)</div></div>';
       }
-      return '<div class="page-card"><h3>الصفحة ' + (i + 1) + '</h3>' +
+      return '<div class="page-card"><h3><span>الصفحة ' + (i + 1) + '</span></h3>' +
         p.lines.map((ln, j) => {
           const t = typeMap[String(ln.type || 'dialogue').toLowerCase()] || 'حوار';
           return '<div class="line-item">'
@@ -701,6 +677,7 @@
     if (storySummary) out.push('', 'ملخص الفصل:', storySummary);
     out.push('');
     pages.forEach((p, i) => {
+      if (p.state !== 'done') return;
       out.push('=== الصفحة ' + (i + 1) + ' ===');
       if (!p.lines.length) {
         out.push('(لا يوجد حوار)');
@@ -718,37 +695,6 @@
     return out.join('\n');
   }
 
-  async function createGoogleDoc() {
-    const title = $('docTitle').value.trim() || ('ترجمة فصل - ' + new Date().toLocaleDateString('ar-IQ'));
-    const dialectLabel = $('cfgDialect').options[$('cfgDialect').selectedIndex].text;
-    setStatus('جاري إنشاء مستند جوجل منظم مع ملخص الفصل...', 'busy');
-    const res = await fetch(cfg.proxyUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'createDoc',
-        pin: cfg.teamPin,
-        title: title,
-        mode: cfg.mode,
-        dialectLabel: dialectLabel,
-        summary: storySummary,
-        includeOriginal: cfg.includeOriginal,
-        pages: pages.map((p, i) => ({
-          pageNum: i + 1,
-          lines: p.lines
-        }))
-      })
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok || !data.docUrl) {
-      throw new Error((data && data.error) || 'تعذّر إنشاء مستند جوجل — تأكد من تحديث TranslatorCode.gs والموافقة على صلاحية Docs');
-    }
-    lastDocUrl = data.docUrl;
-    $('openDocLink').href = lastDocUrl;
-    $('docResult').classList.add('show');
-    setStatus('تمت ترجمة الفصل بالكامل وإنشاء مستند جوجل ✓', 'ok');
-  }
-
   async function runTranslation(isResume) {
     if (!pages.length) return;
     if (!cfg.teamPin) {
@@ -761,7 +707,6 @@
     $('resumeBtn').classList.add('hidden');
 
     if (!isResume) {
-      $('docResult').classList.remove('show');
       storySummary = '';
       autoNames = [];
       pages.forEach(p => { p.state = 'pending'; p.lines = []; });
@@ -805,31 +750,19 @@
       }
     }
 
-    try {
-      await createGoogleDoc();
-    } catch (err) {
-      setStatus('اكتملت الترجمة لكن تعذّر إنشاء المستند: ' + err.message, 'err');
-    }
+    setStatus('تمت ترجمة الفصل بالكامل (' + pages.length + ' صفحة) — اضغط «نسخ كل النص» ✓', 'ok');
     $('startBtn').disabled = false;
   }
 
   $('startBtn').addEventListener('click', () => runTranslation(false));
   $('resumeBtn').addEventListener('click', () => runTranslation(true));
 
-  $('retryDocBtn').addEventListener('click', async () => {
-    try { await createGoogleDoc(); }
-    catch (err) { setStatus('خطأ: ' + err.message, 'err'); }
-  });
-
-  function copyStr(txt, msg) {
-    navigator.clipboard.writeText(txt).then(
-      () => setStatus(msg, 'ok'),
+  $('copyTextBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText(buildPlainText()).then(
+      () => setStatus('تم نسخ كل نص الترجمة ✓', 'ok'),
       () => setStatus('تعذّر النسخ التلقائي', 'err')
     );
-  }
-  $('copyDocLinkBtn').addEventListener('click', () => lastDocUrl && copyStr(lastDocUrl, 'تم نسخ رابط المستند ✓'));
-  $('copyTextBtn').addEventListener('click', () => copyStr(buildPlainText(), 'تم نسخ كل نص الترجمة ✓'));
-  $('copyTextBtn2').addEventListener('click', () => copyStr(buildPlainText(), 'تم نسخ كل نص الترجمة ✓'));
+  });
 })();
 </script>
 </body>
