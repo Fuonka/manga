@@ -401,8 +401,10 @@
       <div class="brand-text">Fuonka Studio<small>مترجم ومحرّر المانجا بالذكاء الاصطناعي</small></div>
     </div>
     <div class="top-actions">
-      <label class="btn" for="uploadInput">📂 فتح صور / ZIP</label>
+      <label class="btn" for="uploadInput">📂 فتح / تبديل ملف</label>
       <input type="file" id="uploadInput" class="file-hidden" accept="image/*,.zip" multiple />
+      <label class="btn" for="replaceImgInput" id="replaceImgBtn" style="display:none;">🔄 تبديل الصورة</label>
+      <input type="file" id="replaceImgInput" class="file-hidden" accept="image/*" />
       <button type="button" class="btn" id="settingsBtn">⚙ الإعدادات</button>
     </div>
   </header>
@@ -580,7 +582,9 @@
       <div class="field">
         <label>نموذج Gemini</label>
         <select id="cfgModel">
-          <option value="gemini-2.5-flash">gemini-2.5-flash (موصى به)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (موصى به)</option>
+          <option value="gemini-3-flash">gemini-3-flash</option>
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
           <option value="gemini-2.0-flash">gemini-2.0-flash</option>
           <option value="gemini-1.5-flash">gemini-1.5-flash</option>
         </select>
@@ -644,12 +648,13 @@
     proxyUrl: DEFAULT_PROXY_URL,
     teamPin: DEFAULT_PIN,
     apiKey: '',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash-lite',
     dialect: 'اللغة العربية الفصحى الطبيعية السلسة المناسبة للمانجا',
     glossary: ''
   }, readJson(CFG_KEY, {}));
   if (!cfg.proxyUrl && DEFAULT_PROXY_URL) cfg.proxyUrl = DEFAULT_PROXY_URL;
   if (!cfg.teamPin && DEFAULT_PIN) cfg.teamPin = DEFAULT_PIN;
+  if (!cfg.model || cfg.model === 'gemini-2.5-flash') cfg.model = 'gemini-3.5-flash-lite';
 
   let pages = []; // { name, img, w, h, paintCanvas, bubbles:[], translated:false, undoStack:[] }
   let currentIdx = -1;
@@ -677,7 +682,7 @@
     $('cfgTeamPin').value = cfg.teamPin || '';
     $('cfgProxyUrl').value = cfg.proxyUrl || DEFAULT_PROXY_URL || '';
     $('cfgApiKey').value = cfg.apiKey || '';
-    $('cfgModel').value = cfg.model || 'gemini-2.5-flash';
+    $('cfgModel').value = cfg.model || 'gemini-3.5-flash-lite';
     $('cfgDialect').value = cfg.dialect;
     $('cfgGlossary').value = cfg.glossary || '';
     $('settingsModal').classList.add('open');
@@ -741,6 +746,7 @@
     e.target.value = '';
     if (!newPages.length) return setStatus('لم يتم العثور على صور صالحة.', 'err');
     newPages.sort((a, b) => collator.compare(a.name, b.name));
+    pages.forEach(p => { try { URL.revokeObjectURL(p.url); } catch (_) {} });
     pages = newPages;
     currentIdx = 0;
     selectedBubIdx = -1;
@@ -748,9 +754,35 @@
     $('canvasWrap').classList.remove('hidden');
     $('trPageBtn').disabled = false;
     $('trAllBtn').disabled = false;
+    $('replaceImgBtn').style.display = 'inline-flex';
     renderFilmstrip();
     loadCurrentPage();
     setStatus('تم تحميل ' + pages.length + ' صفحة جاهزة للترجمة', 'ok');
+  });
+
+  // Replace current page image only
+  $('replaceImgInput').addEventListener('change', async (e) => {
+    const f = (e.target.files || [])[0];
+    e.target.value = '';
+    if (!f || currentIdx < 0 || !pages[currentIdx]) return;
+    if (!/^image\//i.test(f.type)) {
+      setStatus('يرجى اختيار ملف صورة صالح.', 'err');
+      return;
+    }
+    setStatus('جاري تبديل الصورة...', 'busy');
+    try {
+      const oldPage = pages[currentIdx];
+      const replacement = await createPageObj(f.name, f);
+      try { URL.revokeObjectURL(oldPage.url); } catch (_) {}
+      pages[currentIdx] = replacement;
+      selectedBubIdx = -1;
+      inspector.classList.remove('open');
+      renderFilmstrip();
+      loadCurrentPage();
+      setStatus('تم تبديل الصورة بنجاح ✓', 'ok');
+    } catch (err) {
+      setStatus('تعذّر تبديل الصورة: ' + err.message, 'err');
+    }
   });
 
   function createPageObj(name, blob) {
