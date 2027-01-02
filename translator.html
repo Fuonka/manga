@@ -91,6 +91,11 @@
     color: #fff; box-shadow: 0 5px 18px rgba(224, 83, 139, 0.35);
     width: 100%; padding: 13px; font-size: 15px; font-weight: 800;
   }
+  .btn-resume {
+    border: 0; background: linear-gradient(90deg, #b45309, #f59e0b);
+    color: #fff; width: 100%; padding: 12px; font-size: 14px; font-weight: 800;
+    margin-top: 8px;
+  }
   .btn-doc {
     border: 0; background: linear-gradient(90deg, #0f766e, #14b8a6);
     color: #fff; padding: 12px 18px; font-size: 14px; font-weight: 800;
@@ -106,20 +111,22 @@
   .drop-box strong { display: block; font-size: 14px; color: #fff; }
   .drop-box span { font-size: 12px; color: var(--muted); }
   .file-hidden { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
-  .thumbs { display: flex; gap: 7px; overflow-x: auto; padding-top: 12px; }
-  .thumb {
-    position: relative; width: 52px; height: 68px; border-radius: 8px;
-    overflow: hidden; border: 1.5px solid var(--border); flex-shrink: 0; background: #24152b;
+  .page-pills {
+    display: flex; gap: 6px; flex-wrap: wrap; max-height: 120px; overflow-y: auto; padding-top: 12px;
   }
-  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .thumb .idx {
-    position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.72);
-    color: #fff; font-size: 10px; font-weight: 800; text-align: center;
+  .pill {
+    min-width: 34px; padding: 3px 7px; border-radius: 8px;
+    background: #24152b; border: 1px solid rgba(255,255,255,0.08);
+    color: var(--muted); font-size: 11px; font-weight: 800; text-align: center;
   }
-  .thumb .done {
-    position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%;
-    background: var(--ok); color: #052e16; font-size: 9px; font-weight: 900;
-    display: flex; align-items: center; justify-content: center;
+  .pill.done {
+    background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7;
+  }
+  .pill.busy {
+    background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.55); color: #fde68a;
+  }
+  .pill.err {
+    background: rgba(251, 113, 133, 0.18); border-color: rgba(251, 113, 133, 0.55); color: #fda4af;
   }
   .check-row {
     display: flex; align-items: center; gap: 8px; font-size: 12.5px;
@@ -196,7 +203,7 @@
       <div class="badge">🎀</div>
       <div>
         <h1>Fuonka Script</h1>
-        <small>مترجم فصول المانجا والمانهوا بسياق كامل إلى مستند جوجل</small>
+        <small>مترجم فصول المانجا والمانهوا بسياق كامل إلى مستند جوجل (يدعم +100 صفحة)</small>
       </div>
     </div>
     <button type="button" class="btn" id="settingsBtn">⚙ الإعدادات</button>
@@ -238,9 +245,9 @@
         <label>حجم الدفعة (لفهم سياق الأحداث)</label>
         <select id="cfgBatchSize">
           <option value="4">4 صفحات معاً (موصى به)</option>
-          <option value="3">3 صفحات معاً</option>
           <option value="5">5 صفحات معاً</option>
-          <option value="6">6 صفحات معاً</option>
+          <option value="6">6 صفحات معاً (أسرع لـ 100 صورة)</option>
+          <option value="3">3 صفحات معاً</option>
           <option value="1">صفحة واحدة</option>
         </select>
       </div>
@@ -260,23 +267,26 @@
 
   <section class="card">
     <label class="drop-box" for="uploadInput">
-      <div class="ico">📂</div>
-      <strong id="dropTitle">اختر صور الفصل أو ملف ZIP</strong>
-      <span>يدعم JPG / PNG / WEBP / ZIP — اضغط هنا لاختيار أو تبديل الملف</span>
+      <div class="ico">📦</div>
+      <strong id="dropTitle">اختر ملف ZIP أو صور الفصل</strong>
+      <span>يدعم ZIP كبيرة (+100 صورة بدون استهلاك رام) — اضغط لاختيار أو تبديل الملف</span>
     </label>
     <input type="file" id="uploadInput" class="file-hidden" accept="image/*,.zip" multiple />
 
-    <div class="thumbs" id="thumbs"></div>
+    <div class="page-pills" id="pagePills"></div>
 
     <div style="margin-top:14px;">
       <button type="button" class="btn btn-primary" id="startBtn" disabled>
         ⚡ ترجمة الفصل بسياق كامل وإنشاء مستند جوجل
       </button>
+      <button type="button" class="btn btn-resume hidden" id="resumeBtn">
+        ▶ استكمال من الصفحة المتبقية
+      </button>
     </div>
 
     <div class="status-bar">
       <span class="dot" id="statusDot"></span>
-      <span id="statusText">ارفع صور فصل أو ملف ZIP للبدء</span>
+      <span id="statusText">ارفع ملف ZIP أو صور فصل للبدء</span>
     </div>
     <div class="progress-wrap" id="progressWrap">
       <div class="progress-fill" id="progressFill"></div>
@@ -296,7 +306,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
       <strong style="font-size:15px;">نص الترجمة</strong>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn" id="retryDocBtn">📄 إعادة إنشاء مستند جوجل</button>
+        <button type="button" class="btn" id="retryDocBtn">📄 إنشاء مستند جوجل الآن</button>
         <button type="button" class="btn" id="copyTextBtn2">📋 نسخ الكل</button>
       </div>
     </div>
@@ -355,9 +365,11 @@
   if (!cfg.proxyUrl && DEFAULT_PROXY_URL) cfg.proxyUrl = DEFAULT_PROXY_URL;
   if (!cfg.model || cfg.model === 'gemini-2.5-flash') cfg.model = 'gemini-3.5-flash-lite';
 
-  let pages = []; // { name, url, img, done:false, lines:[] }
+  // فكّ الصور كسول (Lazy): لا تُفكّ إلا الدفعة الحالية ثم تُفرّغ من الذاكرة مباشرةً
+  // { name, getBlob: async () => Blob, state: 'pending'|'busy'|'done'|'err', lines: [] }
+  let pages = [];
   let storySummary = '';
-  let autoNames = []; // الأسماء التي يكتشفها الذكاء تلقائياً ويثبّتها طوال الفصل
+  let autoNames = [];
   let lastDocUrl = '';
 
   function readJson(k, def) {
@@ -376,6 +388,7 @@
     wrap.style.display = 'block';
     $('progressFill').style.width = Math.max(0, Math.min(100, pct)) + '%';
   }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   $('cfgDialect').value = cfg.dialect;
   $('cfgBatchSize').value = String(cfg.batchSize || 4);
@@ -426,23 +439,14 @@
     if (/\.gif$/i.test(name)) return 'image/gif';
     return 'image/jpeg';
   }
-  function loadImageObj(name, blob) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => resolve({ name, url, img, done: false, lines: [] });
-      img.onerror = () => reject(new Error('فشل قراءة الصورة: ' + name));
-      img.src = url;
-    });
-  }
 
   $('uploadInput').addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
-    setStatus('جاري تجهيز صفحات الفصل...', 'busy');
+    setStatus('جاري فهرسة صفحات الملف...', 'busy');
     try {
-      const loaded = [];
+      const entries = [];
       for (const f of files) {
         if (isZipFile(f)) {
           if (typeof JSZip === 'undefined') throw new Error('مكتبة ZIP لم تُحمَّل');
@@ -451,57 +455,79 @@
             .filter(n => !zip.files[n].dir && !/(^|\/)(__MACOSX|\.)/.test(n) && /\.(jpe?g|png|webp|avif|gif|bmp)$/i.test(n))
             .sort(collator.compare);
           for (const n of names) {
-            const rawBlob = await zip.file(n).async('blob');
-            const typed = rawBlob.type ? rawBlob : new Blob([rawBlob], { type: mimeFromName(n) });
-            loaded.push(await loadImageObj(n, typed));
+            const zEntry = zip.file(n);
+            entries.push({
+              name: n,
+              state: 'pending',
+              lines: [],
+              getBlob: async () => {
+                const raw = await zEntry.async('blob');
+                return raw.type ? raw : new Blob([raw], { type: mimeFromName(n) });
+              }
+            });
           }
           if (!$('docTitle').value.trim()) $('docTitle').value = f.name.replace(/\.zip$/i, '');
         } else if (isImageFile(f)) {
           const typed = f.type ? f : new Blob([f], { type: mimeFromName(f.name) });
-          loaded.push(await loadImageObj(f.name, typed));
+          entries.push({
+            name: f.name,
+            state: 'pending',
+            lines: [],
+            getBlob: async () => typed
+          });
         }
       }
-      if (!loaded.length) {
-        setStatus('لم يتم العثور على صور صالحة.', 'err');
+      if (!entries.length) {
+        setStatus('لم يتم العثور على صور صالحة داخل الملف.', 'err');
         return;
       }
-      loaded.sort((a, b) => collator.compare(a.name, b.name));
-      pages.forEach(p => { try { URL.revokeObjectURL(p.url); } catch (_) {} });
-      pages = loaded;
+      entries.sort((a, b) => collator.compare(a.name, b.name));
+      pages = entries;
       storySummary = '';
       autoNames = [];
-      $('dropTitle').textContent = 'تم اختيار ' + pages.length + ' صفحة (اضغط للتبديل)';
+      $('dropTitle').textContent = 'تم تجهيز ' + pages.length + ' صفحة (اضغط للتبديل)';
       $('startBtn').disabled = false;
+      $('resumeBtn').classList.add('hidden');
       $('docResult').classList.remove('show');
       $('outputCard').classList.add('hidden');
       $('summaryBox').classList.add('hidden');
       $('outputList').innerHTML = '';
       setProgress(null);
-      renderThumbs();
-      setStatus('جاهز — اضغط «ترجمة الفصل بسياق كامل وإنشاء مستند جوجل»', 'ok');
+      renderPills();
+      setStatus('جاهز (' + pages.length + ' صفحة بدون استهلاك رام) — اضغط للبدء', 'ok');
     } catch (err) {
       setStatus('خطأ: ' + (err && err.message ? err.message : err), 'err');
     }
   });
 
-  function renderThumbs() {
-    $('thumbs').innerHTML = pages.map((p, i) =>
-      '<div class="thumb">'
-      + '<img src="' + p.url + '" alt=""/>'
-      + (p.done ? '<span class="done">✓</span>' : '')
-      + '<span class="idx">' + (i + 1) + '</span>'
-      + '</div>'
+  function renderPills() {
+    $('pagePills').innerHTML = pages.map((p, i) =>
+      '<span class="pill ' + (p.state !== 'pending' ? p.state : '') + '">' + (i + 1) + '</span>'
     ).join('');
   }
 
-  // ضغط متوازن يسمح بإرسال 4–6 صفحات معاً بسرعة عالية وبوضوح ممتاز للنص
-  function imgToBase64(img, maxDim = 1150) {
-    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-    const tc = document.createElement('canvas');
-    tc.width = Math.round(img.naturalWidth * scale);
-    tc.height = Math.round(img.naturalHeight * scale);
-    tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
-    return tc.toDataURL('image/jpeg', 0.80).split(',')[1];
+  // قراءة صورة واحدة → ضغطها إلى Base64 → تفريغ ذاكرتها فوراً
+  async function pageToBase64(pageObj, maxDim = 1100) {
+    const blob = await pageObj.getBlob();
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error('فشل قراءة الصورة: ' + pageObj.name));
+        im.src = url;
+      });
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const tc = document.createElement('canvas');
+      tc.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      tc.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+      const b64 = tc.toDataURL('image/jpeg', 0.78).split(',')[1];
+      tc.width = 0; tc.height = 0;
+      return b64;
+    } finally {
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    }
   }
 
   function buildBatchPrompt(pageNums) {
@@ -547,57 +573,82 @@
     );
   }
 
-  async function translateBatch(batchItems) {
+  function isRetryableError(msg) {
+    return /429|quota|rate|resource_exhausted|overloaded|503|500|timeout|failed to fetch|network/i.test(String(msg || ''));
+  }
+
+  async function translateBatchWithRetry(batchItems, rangeText) {
     const pageNums = batchItems.map(x => x.pageNum);
-    const imagesPayload = batchItems.map(x => ({
-      pageNum: x.pageNum,
-      base64: imgToBase64(x.page.img)
-    }));
-
-    const res = await fetch(cfg.proxyUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'translateBatch',
-        pin: cfg.teamPin,
-        model: cfg.model,
-        prompt: buildBatchPrompt(pageNums),
-        images: imagesPayload
-      })
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      throw new Error((data && data.error) || ('HTTP ' + res.status));
-    }
-    let txt = String(data.text || '{}').replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-    const parsed = JSON.parse(txt);
-
-    // تحديث الملخص والأسماء المكتشفة تلقائياً للدفعة التالية
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      if (parsed.summary) storySummary = String(parsed.summary).trim();
-      if (Array.isArray(parsed.discovered_names)) {
-        parsed.discovered_names.forEach(n => {
-          const clean = String(n || '').trim();
-          if (clean && autoNames.indexOf(clean) === -1 && autoNames.length < 60) {
-            autoNames.push(clean);
-          }
-        });
-      }
-      const returnedPages = Array.isArray(parsed.pages) ? parsed.pages : [];
-      batchItems.forEach((item, idx) => {
-        const match = returnedPages.find(rp => Number(rp.page) === item.pageNum) || returnedPages[idx];
-        const lines = (match && Array.isArray(match.lines))
-          ? match.lines.filter(l => l && String(l.arabic || '').trim())
-          : [];
-        item.page.lines = lines;
-        item.page.done = true;
+    const imagesPayload = [];
+    for (const item of batchItems) {
+      imagesPayload.push({
+        pageNum: item.pageNum,
+        base64: await pageToBase64(item.page)
       });
-    } else if (Array.isArray(parsed) && batchItems.length === 1) {
-      batchItems[0].page.lines = parsed.filter(l => l && String(l.arabic || '').trim());
-      batchItems[0].page.done = true;
-    } else {
-      throw new Error('تنسيق رد غير متوقع من النموذج');
     }
+
+    const bodyStr = JSON.stringify({
+      action: 'translateBatch',
+      pin: cfg.teamPin,
+      model: cfg.model,
+      prompt: buildBatchPrompt(pageNums),
+      images: imagesPayload
+    });
+
+    const delays = [0, 5000, 12000, 22000];
+    let lastErr = null;
+
+    for (let attempt = 0; attempt < delays.length; attempt++) {
+      if (attempt > 0) {
+        setStatus('حد مؤقت أو ضعف شبكة عند ' + rangeText + ' — إعادة المحاولة بعد ' + (delays[attempt] / 1000) + 'ث...', 'busy');
+        await sleep(delays[attempt]);
+      }
+      try {
+        const res = await fetch(cfg.proxyUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: bodyStr
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error((data && data.error) || ('HTTP ' + res.status));
+        }
+        let txt = String(data.text || '{}').replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        const parsed = JSON.parse(txt);
+
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          if (parsed.summary) storySummary = String(parsed.summary).trim();
+          if (Array.isArray(parsed.discovered_names)) {
+            parsed.discovered_names.forEach(n => {
+              const clean = String(n || '').trim();
+              if (clean && autoNames.indexOf(clean) === -1 && autoNames.length < 80) {
+                autoNames.push(clean);
+              }
+            });
+          }
+          const returnedPages = Array.isArray(parsed.pages) ? parsed.pages : [];
+          batchItems.forEach((item, idx) => {
+            const match = returnedPages.find(rp => Number(rp.page) === item.pageNum) || returnedPages[idx];
+            item.page.lines = (match && Array.isArray(match.lines))
+              ? match.lines.filter(l => l && String(l.arabic || '').trim())
+              : [];
+            item.page.state = 'done';
+          });
+        } else if (Array.isArray(parsed) && batchItems.length === 1) {
+          batchItems[0].page.lines = parsed.filter(l => l && String(l.arabic || '').trim());
+          batchItems[0].page.state = 'done';
+        } else {
+          throw new Error('تنسيق رد غير متوقع من النموذج');
+        }
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (!isRetryableError(err && err.message) || attempt === delays.length - 1) {
+          throw err;
+        }
+      }
+    }
+    throw lastErr || new Error('فشلت الترجمة');
   }
 
   const typeMap = {
@@ -613,7 +664,7 @@
   }
 
   function renderOutput() {
-    const translatedPages = pages.filter(p => p.done);
+    const translatedPages = pages.filter(p => p.state === 'done');
     if (!translatedPages.length) {
       $('outputCard').classList.add('hidden');
       return;
@@ -626,7 +677,7 @@
     }
 
     $('outputList').innerHTML = pages.map((p, i) => {
-      if (!p.done) return '';
+      if (p.state !== 'done') return '';
       if (!p.lines.length) {
         return '<div class="page-card"><h3>الصفحة ' + (i + 1) + '</h3><div class="hint">(لا يوجد حوار واضح)</div></div>';
       }
@@ -695,46 +746,61 @@
     lastDocUrl = data.docUrl;
     $('openDocLink').href = lastDocUrl;
     $('docResult').classList.add('show');
-    setStatus('تمت ترجمة الفصل بسياق كامل وإنشاء مستند جوجل ✓', 'ok');
+    setStatus('تمت ترجمة الفصل بالكامل وإنشاء مستند جوجل ✓', 'ok');
   }
 
-  $('startBtn').addEventListener('click', async () => {
+  async function runTranslation(isResume) {
     if (!pages.length) return;
     if (!cfg.teamPin) {
       openSettings();
       setStatus('أدخل رمز دخول الفريق (PIN) أولاً', 'err');
       return;
     }
-    const btn = $('startBtn');
-    btn.disabled = true;
-    $('docResult').classList.remove('show');
-    storySummary = '';
-    autoNames = [];
-    setProgress(0);
+
+    $('startBtn').disabled = true;
+    $('resumeBtn').classList.add('hidden');
+
+    if (!isResume) {
+      $('docResult').classList.remove('show');
+      storySummary = '';
+      autoNames = [];
+      pages.forEach(p => { p.state = 'pending'; p.lines = []; });
+      renderPills();
+    }
+
+    const pendingIndices = [];
+    pages.forEach((p, i) => { if (p.state !== 'done') pendingIndices.push(i); });
 
     const bSize = Math.max(1, Math.min(6, Number($('cfgBatchSize').value) || 4));
-    let doneCount = 0;
+    const pauseMs = pages.length >= 40 ? 1200 : 600;
+    let doneTotal = pages.length - pendingIndices.length;
+    setProgress((doneTotal / pages.length) * 100);
 
-    for (let i = 0; i < pages.length; i += bSize) {
-      const batch = [];
-      for (let j = i; j < Math.min(pages.length, i + bSize); j++) {
-        batch.push({ pageNum: j + 1, page: pages[j] });
-      }
+    for (let k = 0; k < pendingIndices.length; k += bSize) {
+      const idxs = pendingIndices.slice(k, k + bSize);
+      const batch = idxs.map(idx => ({ pageNum: idx + 1, page: pages[idx] }));
+      batch.forEach(b => { b.page.state = 'busy'; });
+      renderPills();
+
       const rangeText = batch.length === 1
         ? ('الصفحة ' + batch[0].pageNum)
         : ('الصفحات ' + batch[0].pageNum + '–' + batch[batch.length - 1].pageNum);
 
       setStatus('جاري قراءة وترجمة ' + rangeText + ' من ' + pages.length + ' مع سياق الفصل...', 'busy');
       try {
-        await translateBatch(batch);
-        doneCount += batch.length;
-        renderThumbs();
+        await translateBatchWithRetry(batch, rangeText);
+        doneTotal += batch.length;
+        renderPills();
         renderOutput();
-        setProgress((doneCount / pages.length) * 100);
-        if (doneCount < pages.length) await new Promise(r => setTimeout(r, 400));
+        setProgress((doneTotal / pages.length) * 100);
+        if (doneTotal < pages.length) await sleep(pauseMs);
       } catch (err) {
-        setStatus('توقف عند ' + rangeText + ': ' + err.message, 'err');
-        btn.disabled = false;
+        batch.forEach(b => { b.page.state = 'err'; });
+        renderPills();
+        setStatus('توقف عند ' + rangeText + ': ' + err.message + ' — اضغط «استكمال» للمتابعة من هنا', 'err');
+        $('startBtn').disabled = false;
+        $('resumeBtn').textContent = '▶ استكمال من الصفحة ' + batch[0].pageNum + ' (' + (pages.length - doneTotal) + ' صفحة متبقية)';
+        $('resumeBtn').classList.remove('hidden');
         return;
       }
     }
@@ -744,8 +810,11 @@
     } catch (err) {
       setStatus('اكتملت الترجمة لكن تعذّر إنشاء المستند: ' + err.message, 'err');
     }
-    btn.disabled = false;
-  });
+    $('startBtn').disabled = false;
+  }
+
+  $('startBtn').addEventListener('click', () => runTranslation(false));
+  $('resumeBtn').addEventListener('click', () => runTranslation(true));
 
   $('retryDocBtn').addEventListener('click', async () => {
     try { await createGoogleDoc(); }
