@@ -389,7 +389,7 @@
           <label for="num">رقم الفصل (أو البداية)</label>
           <span class="hint">تلقائي عند رفع عدة فصول</span>
         </div>
-        <input id="num" type="text" inputmode="decimal" placeholder="مثال: 1 أو 12.5" />
+        <input id="num" type="text" inputmode="decimal" placeholder="مثال: 1 أو 1.1 أو 12.5" />
       </div>
     </div>
 
@@ -553,13 +553,55 @@ seriesInput.addEventListener('input', renderSuggestions);
 seriesInput.addEventListener('focus', () => { if (allWorks.length) renderSuggestions(); });
 seriesInput.addEventListener('blur', () => { setTimeout(() => acList.classList.remove('open'), 150); });
 
-// === ترتيب الفصول المتعددة بالتسلسل حسب الاسم ===
+// === ترتيب الفصول المتعددة ودعم الترقيم الفرعي (1.1, 1.2, ..., 1.9, 1.10) ===
+function normalizeNumStr(s) {
+  return String(s || '')
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[٫،,]/g, '.')
+    .trim();
+}
+
+function extractChapterParts(s) {
+  const norm = normalizeNumStr(s);
+  const m = norm.match(/^(\d+)(?:\.(\d+))?$/);
+  if (!m) return null;
+  return { major: parseInt(m[1], 10), minor: m[2] !== undefined ? parseInt(m[2], 10) : null, rawMinor: m[2] };
+}
+
+function compareChapterStrings(a, b) {
+  const pa = extractChapterParts(a);
+  const pb = extractChapterParts(b);
+  if (pa && pb) {
+    if (pa.major !== pb.major) return pa.major - pb.major;
+    const ma = pa.minor === null ? -1 : pa.minor;
+    const mb = pb.minor === null ? -1 : pb.minor;
+    if (ma !== mb) return ma - mb;
+  }
+  return collator.compare(String(a || ''), String(b || ''));
+}
+
+function incrementFromStart(startRaw, offset) {
+  const parts = extractChapterParts(startRaw);
+  if (!parts) return String(offset + 1);
+  if (parts.minor !== null) {
+    return `${parts.major}.${parts.minor + offset}`;
+  }
+  return String(parts.major + offset);
+}
+
 function guessChapterNumber(filename, fallbackIdx) {
-  const base = filename.replace(/\.zip$/i, '');
+  const base = normalizeNumStr(filename.replace(/\.zip$/i, ''));
   const nums = base.match(/\d+(?:\.\d+)?/g);
-  if (nums && nums.length) return nums[nums.length - 1];
-  const start = parseFloat($('num').value.trim());
-  if (!isNaN(start)) return String(start + fallbackIdx);
+  const startRaw = normalizeNumStr($('num').value);
+  if (nums && nums.length) {
+    const candidate = nums[nums.length - 1];
+    // إذا كتب المستخدم بداية فرعية مثل 1.1 ولم يكن اسم الملف يحتوي على نقطة عشرية، نستخدم تسلسل البداية
+    if (startRaw.includes('.') && !candidate.includes('.')) {
+      return incrementFromStart(startRaw, fallbackIdx);
+    }
+    return candidate;
+  }
+  if (startRaw) return incrementFromStart(startRaw, fallbackIdx);
   return String(fallbackIdx + 1);
 }
 
@@ -569,19 +611,38 @@ function addZipFiles(fileList) {
 
   files.forEach(file => {
     const exists = queue.some(q => q.file.name === file.name && q.file.size === file.size);
-    if (!exists) queue.push({ file, num: '', status: '' });
+    if (!exists) queue.push({ file, num: '', autoNum: true, status: '' });
   });
 
-  // ترتيب تلقائي تسلسلي حسب اسم الملف (1, 2, ..., 10)
+  // ترتيب تلقائي تسلسلي حسب اسم الملف (يدعم 1.1, 1.2, ..., 1.9, 1.10)
   queue.sort((a, b) => collator.compare(a.file.name, b.file.name));
 
-  // تحديث أرقام الفصول المقترحة إن كانت فارغة
+  // تحديث أرقام الفصول المقترحة إن كانت فارغة أو تلقائية
   queue.forEach((item, idx) => {
-    if (!item.num) item.num = guessChapterNumber(item.file.name, idx);
+    if (!item.num || item.autoNum) {
+      item.num = guessChapterNumber(item.file.name, idx);
+      item.autoNum = true;
+    }
   });
+
+  // إعادة الترتيب الفعلي حسب رقم الفصل المستخرج (1.1 → 1.2 → ... → 1.9 → 1.10)
+  queue.sort((a, b) => compareChapterStrings(a.num, b.num));
 
   renderQueue();
 }
+
+// تحديث تلقائي للأرقام المقترحة عند تعديل خانة "رقم الفصل (أو البداية)" مثل كتابة 1.1
+$('num').addEventListener('input', () => {
+  if (!queue.length) return;
+  queue.forEach((item, idx) => {
+    if (item.autoNum || !item.num) {
+      item.num = guessChapterNumber(item.file.name, idx);
+      item.autoNum = true;
+    }
+  });
+  queue.sort((a, b) => compareChapterStrings(a.num, b.num));
+  renderQueue();
+});
 
 function renderQueue() {
   const wrap = $('queueWrap');
@@ -607,7 +668,8 @@ function renderQueue() {
   list.querySelectorAll('[data-num-i]').forEach(inp => {
     inp.addEventListener('input', () => {
       const i = Number(inp.getAttribute('data-num-i'));
-      queue[i].num = inp.value.trim();
+      queue[i].num = normalizeNumStr(inp.value);
+      queue[i].autoNum = false;
     });
   });
 
@@ -684,7 +746,7 @@ $('go').onclick = async () => {
 
   for (let i = 0; i < queue.length; i++) {
     const item = queue[i];
-    const chNum = item.num || String(i + 1);
+    const chNum = normalizeNumStr(item.num) || String(i + 1);
     const pct = Math.round((i / queue.length) * 100);
     pFill.style.width = pct + '%';
 
