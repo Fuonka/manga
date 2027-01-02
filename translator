@@ -637,7 +637,7 @@
   const CFG_KEY = 'fq_studio_cfg_v1';
 
   // === إعداد القائد: ضع رابط /exec من TranslatorCode.gs هنا ليعمل الفريق بدون أي مفتاح API ===
-  const DEFAULT_PROXY_URL = '';
+  const DEFAULT_PROXY_URL = 'https://script.google.com/macros/s/AKfycbyhE53LH0xOcS8PjtaT4Dyk1UOV0X6EXj-yae-Wj4ARttZaRA4eQRZ_4eAPopwuSOu7/exec';
   const DEFAULT_PIN = ''; // اتركه فارغاً ليُطلب الرمز من العضو، أو ضعه إذا كنت تفضل رابطاً مباشراً
 
   let cfg = Object.assign({
